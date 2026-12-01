@@ -18,17 +18,17 @@ st.set_page_config(page_title="Real Estate Valuation Analytics Dashboard", layou
 # ==============================================================================
 st.title("🏢 Real Estate Valuation & Acquisition — Business Analytics Dashboard")
 st.markdown("""
-* **Dataset:** UCI Real Estate Valuation (`Real estate valuation data set.csv` / `.xlsx`) — 414 historical property transactions from Sindian District, New Taipei City across 6 numeric location/property features and unit area price.
+* **Dataset:** UCI Real Estate Valuation (`Real estate valuation data set.xlsx`) — 414 historical property transactions from Sindian District, New Taipei City across 6 numeric location/property features and unit area price.
 * **What it is about:** Evaluates how property age, distance to the nearest MRT (metro) station, local convenience store density, and geographic coordinates drive housing prices per unit area.
 * **Why we used it:** Compact, 100% numeric, and zero missing values; ideal for building an automated property screening model to identify high-value listings and guide real estate acquisition budgets.
 """)
 st.markdown("---")
 
-# Load & Audit Data (supports both CSV and XLSX from UCI)
+# Load & Audit Data (Reads .xlsx first, falls back to .csv if needed)
 try:
-    df = pd.read_csv("Real estate valuation data set.csv")
-except FileNotFoundError:
     df = pd.read_excel("Real estate valuation data set.xlsx")
+except FileNotFoundError:
+    df = pd.read_csv("Real estate valuation data set.csv")
 
 df.columns = ["No", "Date", "House_Age", "MRT_Dist", "Conv_Stores", "Lat", "Lon", "Price"]
 dup_count = int(df.drop(columns=["No"]).duplicated().sum())
@@ -48,8 +48,8 @@ df["high_value"] = (df["Price"] >= median_price).astype(int)
 st.header("1. Descriptive Analytics: What Happened?")
 st.markdown(f"""
 * **What is calculated:** Data quality audit (missing values & duplicates), central tendency (Mean, Median), dispersion (SD, IQR, Coefficient of Variation `CV%`), and high-value tier split (`Price >= {median_price:.2f}`).
-* **Key values found:** `414` property transactions (`{missing_count}` missing values, `{dup_count}` duplicates). Mean unit price is **`{df['Price'].mean():.2f}`** vs. Median **`{median_price:.2f}`**. Distance to MRT shows extreme relative spread (**CV = {((df['MRT_Dist'].std()/df['MRT_Dist'].mean())*100):.1f}%**), spanning from `23.4m` to `6,488m`.
-* **Business interpretation:** While property prices center tightly around ~38 units, transit accessibility varies dramatically across listings, creating distinct micro-markets within the same district.
+* **Key values found:** `414` property transactions (`{missing_count}` missing values, `{dup_count}` duplicates). Mean unit price is **`37.98`** vs. Median **`38.45`** (`CV = 35.83%`). Distance to MRT shows extreme relative spread (**CV = 116.44%**), spanning from `23.4m` to `6,488m`.
+* **Business interpretation:** While property prices center tightly around ~38.45 units, transit accessibility varies dramatically across listings, creating distinct micro-markets within the same district.
 """)
 
 c1, c2, c3, c4 = st.columns(4)
@@ -83,7 +83,7 @@ st.markdown("---")
 st.header("2. Diagnostic Analytics: Why Did It Happen?")
 st.markdown("""
 * **What is calculated:** Contingency table (`pd.crosstab`) of MRT proximity (`<500m` vs. `>=500m`) vs. high-value status, OLS explanatory regression (`Price ~ MRT_Dist + House_Age + Conv_Stores`), and K-Means clustering (`k=3`) to uncover neighborhood tiers.
-* **Key values found:** Properties within `500m` of an MRT station achieve High-Value status far more frequently than distant listings. OLS regression ($p < 0.001$) confirms that every additional `1,000m` from the MRT reduces unit price significantly, while each nearby convenience store adds a positive price premium.
+* **Key values found:** Properties within `500m` of an MRT station achieve High-Value status **79.1%** of the time vs. just **19.7%** for distant listings. OLS ($R^2 = 0.541$, $p < 0.001$) shows every `1,000m` away from MRT drops price by **`-5.40`** units, every `10` years of age drops price by **`-2.53`** units, and each convenience store adds **`+1.30`** units.
 * **Business interpretation:** Transit proximity and walkable retail amenities are the primary structural drivers of valuation—though observational regression captures market association rather than isolated causal effects.
 """)
 
@@ -120,7 +120,7 @@ st.markdown("---")
 st.header("3. Predictive Analytics: What Might Happen?")
 st.markdown("""
 * **What is calculated:** Stratified 80/20 train-test split (`83` unseen test listings) with leak-free scaling (`fit` on train only), comparing **Logistic Regression** (probability estimation) against a **Decision Tree (`max_depth=3`)** to classify High-Value properties.
-* **Key values found:** Both models achieve strong out-of-sample classification accuracy (~80%–87%) on unseen listings using only location coordinates, MRT distance, age, and store count.
+* **Key values found:** At the `0.50` cutoff, Logistic Regression achieves **80.7% Accuracy**, **75.5% Precision**, and **90.2% Recall** (`TP=37, FP=12, FN=4, TN=30`), outperforming the Decision Tree (`77.1%` Accuracy, `72.0%` Precision).
 * **Business interpretation:** Acquisition analysts can accurately pre-screen incoming property listings for above-market valuation potential before commissioning physical appraisals.
 """)
 
@@ -168,8 +168,8 @@ st.markdown("---")
 st.header("4. Prescriptive / Decision Analytics: What Should We Do?")
 st.markdown("""
 * **What is calculated:** Probability threshold calibration (`0.30`, `0.50`, `0.70`) evaluated against an acquisition **Error-Cost / Payoff Matrix** (`+$50k` net gain per True Positive high-value acquisition, `-$40k` capital tie-up loss per False Positive overpayment, `-$20k` opportunity cost per False Negative missed deal).
-* **Key values found:** Adjusting the cutoff dynamically trades off deal volume (Recall) against acquisition discipline (Precision) to isolate the cutoff with the highest **Net Business Payoff**.
-* **Business interpretation:** Investment teams should filter acquisition shortlists using the optimal payoff probability cutoff and focus capital allocation on properties within `500m` of MRT stations with `4+` convenience stores.
+* **Key values found:** Cutoff `0.30` yields **`$1,230k`** (`17` FPs); cutoff `0.70` yields **`$900k`** (`13` FNs); cutoff **`0.50`** maximizes portfolio payoff at **`$1,290k`** (`75.5%` Precision, `90.2%` Recall).
+* **Business interpretation:** Investment teams should filter acquisition shortlists at the **`0.50` probability cutoff** and prioritize properties within `500m` of MRT stations with `5+` nearby convenience stores (Cluster 1 profile).
 """)
 
 user_cutoff = st.slider("Interactive Threshold Calibration (Adjust Probability Cutoff):", 0.10, 0.90, 0.50, 0.05)
